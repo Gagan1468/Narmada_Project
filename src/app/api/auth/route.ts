@@ -14,28 +14,33 @@ export interface NarmadaUser {
 const ADMIN_USERNAME = (process.env.ADMIN_USERNAME || "admin@narmadawatch.in").toLowerCase();
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "narmada2026";
 
-const USERS_FILE = path.join(process.cwd(), "data", "users.json");
+const DATA_BASE = process.env.VERCEL ? "/tmp/narmada-data" : path.join(process.cwd(), "data");
+const USERS_FILE = path.join(DATA_BASE, "users.json");
 
 async function upsertLocalUser(user: Omit<NarmadaUser, "id">): Promise<NarmadaUser> {
-  await fs.mkdir(path.dirname(USERS_FILE), { recursive: true });
-  let users: NarmadaUser[] = [];
   try {
-    users = JSON.parse(await fs.readFile(USERS_FILE, "utf-8"));
-  } catch {
-    users = [];
-  }
-  const existing = users.find((u) => u.email.toLowerCase() === user.email.toLowerCase());
-  if (existing) {
-    existing.fullName = user.fullName;
-    existing.role = user.role;
-    existing.ward = user.ward;
+    await fs.mkdir(path.dirname(USERS_FILE), { recursive: true });
+    let users: NarmadaUser[] = [];
+    try {
+      users = JSON.parse(await fs.readFile(USERS_FILE, "utf-8"));
+    } catch {
+      users = [];
+    }
+    const existing = users.find((u) => u.email.toLowerCase() === user.email.toLowerCase());
+    if (existing) {
+      existing.fullName = user.fullName;
+      existing.role = user.role;
+      existing.ward = user.ward;
+      await fs.writeFile(USERS_FILE, JSON.stringify(users, null, 2), "utf-8");
+      return existing;
+    }
+    const created: NarmadaUser = { id: `usr-${Date.now()}`, ...user };
+    users.push(created);
     await fs.writeFile(USERS_FILE, JSON.stringify(users, null, 2), "utf-8");
-    return existing;
+    return created;
+  } catch {
+    return { id: `usr-${Date.now()}`, ...user };
   }
-  const created: NarmadaUser = { id: `usr-${Date.now()}`, ...user };
-  users.push(created);
-  await fs.writeFile(USERS_FILE, JSON.stringify(users, null, 2), "utf-8");
-  return created;
 }
 
 export async function POST(req: Request) {

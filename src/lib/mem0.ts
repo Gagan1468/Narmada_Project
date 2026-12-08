@@ -1,7 +1,9 @@
 import { promises as fs } from "fs";
 import path from "path";
 
-const MEM_FILE = path.join(process.cwd(), "data", "memories.json");
+const MEM_FILE = process.env.VERCEL
+  ? "/tmp/narmada-data/memories.json"
+  : path.join(process.cwd(), "data", "memories.json");
 const MEM0_USER_ID = "jabalpur-narmada-intelligence";
 
 interface LocalMemory {

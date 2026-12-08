@@ -5,7 +5,7 @@ import type { CitizenReport } from "@/lib/narmada-data";
 import { getSupabaseServer } from "@/lib/supabase-server";
 import { addReportMemory } from "@/lib/mem0";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+const DATA_DIR = process.env.VERCEL ? "/tmp/narmada-data" : path.join(process.cwd(), "data");
 const REPORTS_FILE = path.join(DATA_DIR, "reports.json");
 
 const SEED_REPORTS: CitizenReport[] = [
