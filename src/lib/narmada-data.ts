@@ -58,18 +58,7 @@ export interface CitizenReport {
   imageDataUrl?: string;
 }
 
-export const NARMADA_RIVER_PATH: [number, number][] = [
-  [22.9416, 79.9234], // Bargi Dam
-  [23.015, 79.932],
-  [23.068, 79.935],
-  [23.1068, 79.9277], // Gwarighat
-  [23.1079, 79.9082], // Jilahari Ghat
-  [23.1065, 79.891],
-  [23.1087, 79.8732], // Tilwara Ghat
-  [23.1128, 79.8256], // Lamhetaghat
-  [23.1288, 79.8002], // Bhedaghat / Dhuandhar
-  [23.138, 79.775],
-];
+export { NARMADA_EXACT_RIVER_PATH as NARMADA_RIVER_PATH } from "./narmada-river-coords";
 
 export const GHAT_STATIONS: GhatStation[] = [
   {

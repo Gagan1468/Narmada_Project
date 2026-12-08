@@ -83,12 +83,35 @@ export default function RiverMap({
         )
         .addTo(map);
 
-      // Draw Narmada river flow path
+      // Draw exact Narmada river channel + animated water-flow layers
       leaflet
         .polyline(NARMADA_RIVER_PATH, {
-          color: "#38bdf8",
+          color: "#0284c7",
+          weight: 12,
+          opacity: 0.28,
+          lineCap: "round",
+          lineJoin: "round",
+        })
+        .addTo(map);
+
+      leaflet
+        .polyline(NARMADA_RIVER_PATH, {
+          color: "#0ea5e9",
           weight: 6,
-          opacity: 0.85,
+          opacity: 0.6,
+          lineCap: "round",
+          lineJoin: "round",
+        })
+        .addTo(map);
+
+      leaflet
+        .polyline(NARMADA_RIVER_PATH, {
+          color: "#e0f2fe",
+          weight: 3.5,
+          opacity: 0.95,
+          dashArray: "12 18",
+          lineCap: "round",
+          className: "narmada-water-flow",
         })
         .addTo(map);
 

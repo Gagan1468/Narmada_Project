@@ -46,3 +46,17 @@ body {
     inset 2px 2px 7px rgba(27, 19, 60, 0.08),
     inset -2px -2px 7px rgba(255, 255, 255, 0.95);
 }
+
+/* Animated Narmada Water Flow along Leaflet SVG Polyline */
+@keyframes narmadaWaterFlow {
+  0% {
+    stroke-dashoffset: 60;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.narmada-water-flow {
+  animation: narmadaWaterFlow 1.4s linear infinite;
+}
