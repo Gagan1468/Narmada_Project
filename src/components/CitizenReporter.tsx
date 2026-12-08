@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { GHAT_STATIONS, type CitizenReport } from "@/lib/narmada-data";
+import { DRAIN_HOTSPOTS, GHAT_STATIONS, type CitizenReport } from "@/lib/narmada-data";
 import type { Lang } from "@/lib/i18n";
 import {
   Camera,
@@ -14,6 +14,8 @@ import {
   Trash2,
   Download,
   ShieldCheck,
+  Sparkles,
+  FileText,
 } from "lucide-react";
 
 interface CitizenReporterProps {
@@ -45,6 +47,8 @@ export default function CitizenReporter({
   const [imageDataUrl, setImageDataUrl] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [submittedMsg, setSubmittedMsg] = useState(false);
+  const [aiAnalyzing, setAiAnalyzing] = useState(false);
+  const [aiTagged, setAiTagged] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<
     "All" | CitizenReport["status"]
   >("All");
@@ -53,9 +57,33 @@ export default function CitizenReporter({
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       if (typeof reader.result === "string") {
-        setImageDataUrl(reader.result);
+        const dataUrl = reader.result;
+        setImageDataUrl(dataUrl);
+        setAiAnalyzing(true);
+        setAiTagged(null);
+        try {
+          const res = await fetch("/api/classify-photo", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ imageDataUrl: dataUrl }),
+          });
+          if (res.ok) {
+            const ai = await res.json();
+            if (ai.title) setTitle(ai.title);
+            if (ai.category) setCategory(ai.category);
+            if (ai.severity) setSeverity(ai.severity);
+            if (ai.description) setDescription(ai.description);
+            setAiTagged(
+              ai.provider === "gemini-vision"
+                ? "Auto-classified by Gemini Vision"
+                : "Auto-classified by AI Triage"
+            );
+          }
+        } finally {
+          setAiAnalyzing(false);
+        }
       }
     };
     reader.readAsDataURL(file);
@@ -113,6 +141,45 @@ export default function CitizenReporter({
     a.download = "narmada-reports-jabalpur.csv";
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const openNgtBriefing = () => {
+    const win = window.open("", "_blank", "width=850,height=700");
+    if (!win) return;
+    const totalMld = DRAIN_HOTSPOTS.reduce((a, d) => a + d.flowMld, 0).toFixed(1);
+    const totalCapex = DRAIN_HOTSPOTS.reduce((a, d) => a + d.estimatedCostCr, 0).toFixed(1);
+    const drainRows = DRAIN_HOTSPOTS.map(
+      (d) =>
+        `<tr><td>${d.name}</td><td>${d.ward}</td><td>${d.flowMld} MLD</td><td>₹${d.estimatedCostCr} Cr</td><td>${d.severity}</td></tr>`
+    ).join("");
+    const reportRows = reports
+      .map(
+        (r) =>
+          `<tr><td>${r.title}</td><td>${r.ghatName}</td><td>${r.severity}</td><td><b>${r.status}</b></td></tr>`
+      )
+      .join("");
+
+    win.document.write(`<!doctype html><html><head><title>NGT Compliance Briefing - Jabalpur</title>
+      <style>body{font-family:Arial,sans-serif;padding:32px;color:#1B133C;line-height:1.5}
+      h1{margin:0 0 4px} .sub{color:#555;font-size:13px;margin-bottom:20px}
+      .kpis{display:flex;gap:16px;margin-bottom:24px} .kpi{flex:1;border:1px solid #ddd;border-radius:10px;padding:12px}
+      table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}
+      th,td{border:1px solid #ddd;padding:8px;text-align:left} th{background:#f4f4f8}</style></head>
+      <body>
+        <h1>NarmadaWatch — NGT Compliance Briefing (Jabalpur)</h1>
+        <div class="sub">Generated: ${new Date().toLocaleString()} · Stretch: Bargi Dam to Bhedaghat</div>
+        <div class="kpis">
+          <div class="kpi"><small>Total Untreated Drain Load</small><h2>${totalMld} MLD</h2></div>
+          <div class="kpi"><small>Est. Interception Capex</small><h2>₹${totalCapex} Cr</h2></div>
+          <div class="kpi"><small>Unresolved / Active Reports</small><h2>${counts.Unresolved + counts["To Be Resolved"]} / ${counts.All}</h2></div>
+        </div>
+        <h3>Priority NGT-Flagged Drains</h3>
+        <table><thead><tr><th>Drain</th><th>Ward</th><th>Flow</th><th>Est. Capex</th><th>Severity</th></tr></thead><tbody>${drainRows}</tbody></table>
+        <h3 style="margin-top:24px">Citizen & Admin Report Log</h3>
+        <table><thead><tr><th>Issue</th><th>Ghat</th><th>Severity</th><th>Status</th></tr></thead><tbody>${reportRows}</tbody></table>
+        <script>window.print()</script>
+      </body></html>`);
+    win.document.close();
   };
 
   const filteredReports =
@@ -282,6 +349,13 @@ export default function CitizenReporter({
           </button>
         </div>
 
+        {(aiAnalyzing || aiTagged) && (
+          <div className="text-xs font-semibold text-[#1B133C] bg-orange-50 border border-orange-200 px-3 py-2 rounded-xl flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-orange-500 shrink-0" />
+            {aiAnalyzing ? "AI analyzing uploaded photo..." : aiTagged}
+          </div>
+        )}
+
         {submittedMsg && (
           <div className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
             ✓ Report published & synced to AI memory!
@@ -313,14 +387,24 @@ export default function CitizenReporter({
           </div>
 
           {isAdmin && (
-            <button
-              type="button"
-              onClick={exportCsv}
-              className="px-3 py-1.5 rounded-xl bg-white border border-[#1B133C]/15 hover:bg-[#1B133C] hover:text-white text-xs font-semibold text-[#1B133C] flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Export CSV
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={openNgtBriefing}
+                className="px-3 py-1.5 rounded-xl bg-[#1B133C] hover:bg-[#1B133C]/90 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5 text-orange-400" />
+                NGT Briefing
+              </button>
+              <button
+                type="button"
+                onClick={exportCsv}
+                className="px-3 py-1.5 rounded-xl bg-white border border-[#1B133C]/15 hover:bg-[#1B133C] hover:text-white text-xs font-semibold text-[#1B133C] flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export CSV
+              </button>
+            </div>
           )}
         </div>
 

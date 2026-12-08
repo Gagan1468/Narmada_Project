@@ -53,6 +53,12 @@ export default function RiverMap({
   const [scanning, setScanning] = useState(false);
   const [scanFindings, setScanFindings] = useState<SatelliteFinding[]>([]);
   const [scanBanner, setScanBanner] = useState<string | null>(null);
+  const [liveWeather, setLiveWeather] = useState<{
+    temperatureC: number;
+    precipitationMm: number;
+    overflowRisk: string;
+    source: string;
+  } | null>(null);
 
   const hasGoogleKey = Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY);
 
@@ -338,8 +344,11 @@ export default function RiverMap({
       if (res.ok) {
         const data = await res.json();
         setScanFindings(data.findings || []);
+        if (data.liveWeather) {
+          setLiveWeather(data.liveWeather);
+        }
         setScanBanner(
-          `Satellite Scan Complete: ${data.findings?.length ?? 0} pollution anomalies detected & synced to AI memory`
+          `Scan Complete: ${data.findings?.length ?? 0} hotspots · Jabalpur ${data.liveWeather?.temperatureC ?? "--"}°C, Rain ${data.liveWeather?.precipitationMm ?? 0}mm (${data.liveWeather?.overflowRisk ?? "Low"} Overflow Risk)`
         );
       }
     } finally {
@@ -396,9 +405,16 @@ export default function RiverMap({
 
       {/* Scan Complete Banner */}
       {scanBanner && !scanning && (
-        <div className="absolute top-14 right-3 z-[400] bg-emerald-950/90 text-emerald-200 border border-emerald-500/40 px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 shadow-md max-w-xs">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          <span>{scanBanner}</span>
+        <div className="absolute top-14 right-3 z-[400] bg-emerald-950/90 text-emerald-100 border border-emerald-500/40 px-3 py-2 rounded-xl text-xs font-medium flex flex-col gap-0.5 shadow-md max-w-xs">
+          <div className="flex items-center gap-1.5">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>{scanBanner}</span>
+          </div>
+          {liveWeather && (
+            <span className="text-[10px] text-cyan-300 pl-5">
+              Source: {liveWeather.source}
+            </span>
+          )}
         </div>
       )}
 
