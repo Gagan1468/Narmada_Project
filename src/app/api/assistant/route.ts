@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { DRAIN_HOTSPOTS, simulateRiverHealth } from "@/lib/narmada-data";
 import { searchNarmadaMemories } from "@/lib/mem0";
+import { checkRateLimit, getClientIp, sanitizeText } from "@/lib/security";
 
 interface AssistantRequest {
   message: string;
@@ -67,8 +68,14 @@ function buildDataBackedReply(
 }
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  if (!checkRateLimit(`assistant:${ip}`, 25, 60_000)) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
+
   try {
     const body = (await req.json()) as AssistantRequest;
+    body.message = sanitizeText(body.message, 400);
     const isHi = body.lang === "hi";
     const intercepted = body.interceptedDrainIds ?? [];
     const sim = simulateRiverHealth(intercepted, body.stpEfficiency ?? 90);

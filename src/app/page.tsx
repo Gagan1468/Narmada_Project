@@ -74,6 +74,7 @@ export default function HomePage() {
 
   const handleSignOut = () => {
     setUser(null);
+    fetch("/api/auth", { method: "DELETE" }).catch(() => {});
     try {
       localStorage.removeItem("narmada_user");
     } catch {

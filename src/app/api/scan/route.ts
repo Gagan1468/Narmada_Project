@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabase-server";
 import { addReportMemory } from "@/lib/mem0";
+import { checkRateLimit, getClientIp } from "@/lib/security";
 
 export interface SatelliteAnomaly {
   id: string;
@@ -93,7 +94,12 @@ async function fetchJabalpurLiveWeather(): Promise<LiveWeatherTelemetry> {
   };
 }
 
-export async function POST() {
+export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  if (!checkRateLimit(`scan:${ip}`, 15, 60_000)) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
+
   const [liveWeather] = await Promise.all([fetchJabalpurLiveWeather()]);
 
   const supabase = getSupabaseServer();

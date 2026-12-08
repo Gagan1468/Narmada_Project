@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit, getClientIp } from "@/lib/security";
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  if (!checkRateLimit(`classify:${ip}`, 15, 60_000)) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
+
   try {
     const { imageDataUrl } = (await req.json()) as { imageDataUrl?: string };
     if (!imageDataUrl || !imageDataUrl.startsWith("data:image/")) {

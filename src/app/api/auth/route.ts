@@ -2,6 +2,13 @@ import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
 import { getSupabaseServer } from "@/lib/supabase-server";
+import {
+  ADMIN_COOKIE_NAME,
+  checkRateLimit,
+  getClientIp,
+  sanitizeText,
+  signAdminToken,
+} from "@/lib/security";
 
 export interface NarmadaUser {
   id: string;
@@ -44,13 +51,20 @@ async function upsertLocalUser(user: Omit<NarmadaUser, "id">): Promise<NarmadaUs
 }
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  if (!checkRateLimit(`auth:${ip}`, 15, 60_000)) {
+    return NextResponse.json(
+      { error: "Too many login attempts. Please wait a minute." },
+      { status: 429 }
+    );
+  }
+
   try {
     const body = await req.json();
-    const email = String(body.email || "").trim().toLowerCase();
-    const password = String(body.password || "");
+    const email = sanitizeText(body.email, 120).toLowerCase();
+    const password = String(body.password || "").slice(0, 100);
     const isAdminAttempt = Boolean(body.isAdmin);
 
-    // Predefined Admin Login check (same login endpoint, no separate page)
     if (isAdminAttempt || email === "admin" || email === ADMIN_USERNAME) {
       const validUser = email === "admin" || email === ADMIN_USERNAME;
       if (!validUser || password !== ADMIN_PASSWORD) {
@@ -59,7 +73,9 @@ export async function POST(req: Request) {
           { status: 401 }
         );
       }
-      return NextResponse.json({
+
+      const token = signAdminToken(ADMIN_USERNAME);
+      const res = NextResponse.json({
         user: {
           id: "admin-narmada-1",
           email: ADMIN_USERNAME,
@@ -69,14 +85,23 @@ export async function POST(req: Request) {
         },
         backend: "admin",
       });
+
+      res.cookies.set(ADMIN_COOKIE_NAME, token, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 60 * 60 * 12,
+      });
+      return res;
     }
 
-    const fullName = String(body.fullName || "").trim();
-    const ward = String(body.ward || "Jabalpur").trim();
+    const fullName = sanitizeText(body.fullName, 80);
+    const ward = sanitizeText(body.ward || "Jabalpur", 80);
 
-    if (!email || !fullName) {
+    if (!email || !fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
-        { error: "Name and email are required" },
+        { error: "Valid name and email are required" },
         { status: 400 }
       );
     }
@@ -116,4 +141,15 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "Sign in failed" }, { status: 400 });
   }
+}
+
+export async function DELETE() {
+  const res = NextResponse.json({ ok: true });
+  res.cookies.set(ADMIN_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
+  return res;
 }

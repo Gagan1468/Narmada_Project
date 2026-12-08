@@ -4,6 +4,14 @@ import path from "path";
 import type { CitizenReport } from "@/lib/narmada-data";
 import { getSupabaseServer } from "@/lib/supabase-server";
 import { addReportMemory } from "@/lib/mem0";
+import {
+  checkRateLimit,
+  clampJabalpurCoord,
+  getClientIp,
+  isValidAdminRequest,
+  sanitizeImageDataUrl,
+  sanitizeText,
+} from "@/lib/security";
 
 const DATA_DIR = process.env.VERCEL ? "/tmp/narmada-data" : path.join(process.cwd(), "data");
 const REPORTS_FILE = path.join(DATA_DIR, "reports.json");
@@ -159,27 +167,32 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  if (!checkRateLimit(`reports:post:${ip}`, 20, 60_000)) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait before submitting again." },
+      { status: 429 }
+    );
+  }
+
   try {
     const body = await req.json();
 
     const newReport: CitizenReport = {
       id: `rep-${Date.now()}`,
-      title: String(body.title || "Pollution incident reported").slice(0, 120),
+      title: sanitizeText(body.title || "Pollution incident reported", 120),
       category: body.category || "Untreated Drain",
-      ghatId: body.ghatId || "gwarighat",
-      ghatName: body.ghatName || "Gwarighat Main",
-      lat: Number(body.lat) || 23.1068,
-      lng: Number(body.lng) || 79.9277,
-      description: String(body.description || "").slice(0, 500),
-      reporterName: String(body.reporterName || "Jabalpur Citizen").slice(0, 60),
+      ghatId: sanitizeText(body.ghatId || "gwarighat", 40),
+      ghatName: sanitizeText(body.ghatName || "Gwarighat Main", 80),
+      lat: clampJabalpurCoord(body.lat, 22.8, 23.3, 23.1068),
+      lng: clampJabalpurCoord(body.lng, 79.6, 80.2, 79.9277),
+      description: sanitizeText(body.description || "", 500),
+      reporterName: sanitizeText(body.reporterName || "Jabalpur Citizen", 60),
       severity: body.severity || "High",
       status: "Unresolved",
       createdAt: new Date().toISOString(),
       upvotes: 1,
-      imageDataUrl:
-        typeof body.imageDataUrl === "string"
-          ? body.imageDataUrl.slice(0, 500_000)
-          : undefined,
+      imageDataUrl: sanitizeImageDataUrl(body.imageDataUrl),
     };
 
     const memoryFact = `Citizen Report at ${newReport.ghatName} (${newReport.lat}, ${newReport.lng}): [${newReport.severity} ${newReport.category}] "${newReport.title}". ${newReport.description} Reported by ${newReport.reporterName}.`;
@@ -237,6 +250,11 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  const ip = getClientIp(req);
+  if (!checkRateLimit(`reports:patch:${ip}`, 30, 60_000)) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const body = await req.json();
     const { id, status, upvote } = body as {
@@ -244,6 +262,13 @@ export async function PATCH(req: Request) {
       status?: CitizenReport["status"];
       upvote?: boolean;
     };
+
+    if (status && !isValidAdminRequest(req)) {
+      return NextResponse.json(
+        { error: "Admin session required to change report status" },
+        { status: 403 }
+      );
+    }
 
     const supabase = getSupabaseServer();
     if (supabase) {
@@ -298,6 +323,13 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  if (!isValidAdminRequest(req)) {
+    return NextResponse.json(
+      { error: "Admin session required to delete reports" },
+      { status: 403 }
+    );
+  }
+
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
