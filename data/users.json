@@ -1,0 +1,16 @@
+[
+  {
+    "id": "usr-1796707590245",
+    "email": "test@jabalpur.in",
+    "fullName": "Test User",
+    "role": "citizen",
+    "ward": "Jabalpur"
+  },
+  {
+    "id": "usr-1796709159188",
+    "email": "gamerhustle12@gmail.com",
+    "fullName": "Gagan",
+    "role": "citizen",
+    "ward": "Gwarighat · Ward 54"
+  }
+]

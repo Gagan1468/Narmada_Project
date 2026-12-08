@@ -1,0 +1,370 @@
+"use client";
+
+import { useState } from "react";
+import { GHAT_STATIONS, type CitizenReport } from "@/lib/narmada-data";
+import type { Lang } from "@/lib/i18n";
+import {
+  Camera,
+  MapPin,
+  Send,
+  ThumbsUp,
+  CheckCircle,
+  Clock,
+  AlertTriangle,
+} from "lucide-react";
+
+interface CitizenReporterProps {
+  reports: CitizenReport[];
+  mode: "citizen" | "command";
+  lang: Lang;
+  pickedCoords: { lat: number; lng: number } | null;
+  onReportCreated: (reports: CitizenReport[]) => void;
+  onUpdateReport: (id: string, patch: { status?: CitizenReport["status"]; upvote?: boolean }) => void;
+}
+
+export default function CitizenReporter({
+  reports,
+  mode,
+  lang,
+  pickedCoords,
+  onReportCreated,
+  onUpdateReport,
+}: CitizenReporterProps) {
+  const [title, setTitle] = useState("");
+  const [category, setCategory] =
+    useState<CitizenReport["category"]>("Untreated Drain");
+  const [ghatId, setGhatId] = useState("gwarighat");
+  const [severity, setSeverity] = useState<CitizenReport["severity"]>("High");
+  const [reporterName, setReporterName] = useState("");
+  const [description, setDescription] = useState("");
+  const [imageDataUrl, setImageDataUrl] = useState<string | undefined>(undefined);
+  const [submitting, setSubmitting] = useState(false);
+  const [submittedMsg, setSubmittedMsg] = useState(false);
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setImageDataUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setSubmitting(true);
+
+    const ghat = GHAT_STATIONS.find((g) => g.id === ghatId) ?? GHAT_STATIONS[1];
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          category,
+          ghatId: ghat.id,
+          ghatName: ghat.name,
+          lat: pickedCoords?.lat ?? ghat.lat,
+          lng: pickedCoords?.lng ?? ghat.lng,
+          severity,
+          reporterName: reporterName.trim() || "Jabalpur Citizen",
+          description,
+          imageDataUrl,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        onReportCreated(data.reports);
+        setTitle("");
+        setDescription("");
+        setImageDataUrl(undefined);
+        setSubmittedMsg(true);
+        setTimeout(() => setSubmittedMsg(false), 3500);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      {/* Left: Submission Form */}
+      <form
+        onSubmit={handleSubmit}
+        className="lg:col-span-5 bg-white/85 backdrop-blur-md rounded-2xl border border-[#1B133C]/10 p-6 shadow-[0_4px_20px_rgba(27,19,60,0.06)] space-y-4"
+      >
+        <div>
+          <h3 className="font-['Instrument_Serif'] text-2xl text-[#1B133C]">
+            {lang === "hi" ? "नया प्रदूषण अलर्ट दर्ज करें" : "Submit Live Pollution Alert"}
+          </h3>
+          <p className="text-xs text-[#1B133C]/65 mt-0.5">
+            {lang === "hi"
+              ? "आपकी रिपोर्ट तुरंत जबलपुर नर्मदा मैप और नगर निगम डैशबोर्ड पर दिखती है।"
+              : "Appears instantly on the live Jabalpur river map, Supabase & Mem0 AI memory."}
+          </p>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-[#1B133C] mb-1">
+            {lang === "hi" ? "समस्या का शीर्षक *" : "Issue Title *"}
+          </label>
+          <input
+            type="text"
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={
+              lang === "hi"
+                ? "उदा. ग्वारीघाट के पास गंदा नाला गिर रहा है"
+                : "e.g., Untreated drain flowing near Gwarighat steps"
+            }
+            className="w-full rounded-xl border border-[#1B133C]/15 bg-[#F7F6FB] px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-[#1B133C] mb-1">
+              {lang === "hi" ? "श्रेणी" : "Category"}
+            </label>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value as CitizenReport["category"])}
+              className="w-full rounded-xl border border-[#1B133C]/15 bg-[#F7F6FB] px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
+            >
+              <option value="Untreated Drain">Untreated Drain</option>
+              <option value="Solid Waste / Plastic">Solid Waste / Plastic</option>
+              <option value="Ritual / Idol Waste">Ritual / Idol Waste</option>
+              <option value="Industrial / Foam">Industrial / Foam</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#1B133C] mb-1">
+              {lang === "hi" ? "गंभीरता" : "Severity"}
+            </label>
+            <select
+              value={severity}
+              onChange={(e) => setSeverity(e.target.value as CitizenReport["severity"])}
+              className="w-full rounded-xl border border-[#1B133C]/15 bg-[#F7F6FB] px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
+            >
+              <option value="High">High (Urgent)</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-[#1B133C] mb-1">
+              {lang === "hi" ? "निकटतम घाट" : "Nearest Ghat"}
+            </label>
+            <select
+              value={ghatId}
+              onChange={(e) => setGhatId(e.target.value)}
+              className="w-full rounded-xl border border-[#1B133C]/15 bg-[#F7F6FB] px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
+            >
+              {GHAT_STATIONS.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {lang === "hi" ? g.nameHi : g.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#1B133C] mb-1">
+              {lang === "hi" ? "आपका नाम" : "Your Name"}
+            </label>
+            <input
+              type="text"
+              value={reporterName}
+              onChange={(e) => setReporterName(e.target.value)}
+              placeholder="e.g., Ananya Sharma"
+              className="w-full rounded-xl border border-[#1B133C]/15 bg-[#F7F6FB] px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
+            />
+          </div>
+        </div>
+
+        {pickedCoords && (
+          <div className="text-xs bg-orange-50 text-orange-900 px-3 py-2 rounded-xl flex items-center gap-2 border border-orange-200">
+            <MapPin className="w-4 h-4 shrink-0 text-orange-500" />
+            Custom GPS Pin: {pickedCoords.lat}, {pickedCoords.lng}
+          </div>
+        )}
+
+        <div>
+          <label className="block text-xs font-semibold text-[#1B133C] mb-1">
+            {lang === "hi" ? "विवरण" : "Details"}
+          </label>
+          <textarea
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={
+              lang === "hi"
+                ? "नाले के रंग, गंध या स्थान का संक्षिप्त विवरण लिखें..."
+                : "Describe water color, odor, or exact landmark..."
+            }
+            className="w-full rounded-xl border border-[#1B133C]/15 bg-[#F7F6FB] px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <label className="flex items-center gap-2 text-xs font-semibold text-[#1B133C] px-3 py-2.5 rounded-xl border border-dashed border-[#1B133C]/25 hover:bg-[#F7F6FB] cursor-pointer">
+            <Camera className="w-4 h-4 text-orange-500" />
+            {imageDataUrl
+              ? lang === "hi"
+                ? "फोटो जुड़ी ✓"
+                : "Photo Attached ✓"
+              : lang === "hi"
+                ? "फोटो जोड़ें"
+                : "Attach Photo"}
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoChange}
+              className="hidden"
+            />
+          </label>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="px-5 py-2.5 rounded-xl bg-[#1B133C] hover:bg-[#1B133C]/90 text-white text-sm font-semibold flex items-center gap-2 shadow-sm disabled:opacity-60 cursor-pointer"
+          >
+            <Send className="w-4 h-4 text-orange-400" />
+            {submitting
+              ? "Sending..."
+              : lang === "hi"
+                ? "रिपोर्ट भेजें"
+                : "Submit Report"}
+          </button>
+        </div>
+
+        {submittedMsg && (
+          <div className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
+            ✓ Report published & synced to AI memory!
+          </div>
+        )}
+      </form>
+
+      {/* Right: Live Citizen & Command Triage Feed */}
+      <div className="lg:col-span-7 bg-white/85 backdrop-blur-md rounded-2xl border border-[#1B133C]/10 p-6 shadow-[0_4px_20px_rgba(27,19,60,0.06)]">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h3 className="font-['Instrument_Serif'] text-2xl text-[#1B133C]">
+              {mode === "command"
+                ? lang === "hi"
+                  ? "नगर निगम / एनजीटी शिकायत ट्रायज"
+                  : "Municipal & NGT Action Triage Feed"
+                : lang === "hi"
+                  ? "सक्रिय नागरिक रिपोर्ट्स"
+                  : "Live Citizen Reports"}
+            </h3>
+            <p className="text-xs text-[#1B133C]/60">
+              {reports.length} {lang === "hi" ? "रिपोर्ट दर्ज" : "reports tracked across Jabalpur"}
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
+          {reports.map((r) => (
+            <div
+              key={r.id}
+              className="rounded-xl bg-[#F7F6FB]/70 border border-[#1B133C]/10 p-4 hover:bg-white transition-colors"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span
+                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                        r.severity === "High"
+                          ? "bg-red-100 text-red-700"
+                          : r.severity === "Medium"
+                            ? "bg-orange-100 text-orange-800"
+                            : "bg-slate-200 text-slate-700"
+                      }`}
+                    >
+                      {r.severity}
+                    </span>
+                    <span className="text-xs font-medium text-[#1B133C] bg-white px-2.5 py-0.5 rounded-full border border-[#1B133C]/10">
+                      {r.category}
+                    </span>
+                    <span className="text-xs text-[#1B133C]/60">{r.ghatName}</span>
+                  </div>
+                  <h4 className="font-semibold text-[#1B133C] text-sm">{r.title}</h4>
+                  {r.description && (
+                    <p className="text-xs text-[#1B133C]/70 leading-relaxed">{r.description}</p>
+                  )}
+                </div>
+
+                {r.imageDataUrl && (
+                  <img
+                    src={r.imageDataUrl}
+                    alt="Report attachment"
+                    className="w-16 h-16 rounded-xl object-cover border border-[#1B133C]/15 shrink-0"
+                  />
+                )}
+              </div>
+
+              <div className="mt-3 pt-2.5 border-t border-[#1B133C]/10 flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-3 text-xs text-[#1B133C]/60">
+                  <span>By {r.reporterName}</span>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateReport(r.id, { upvote: true })}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#1B133C]/10 hover:bg-[#1B133C] hover:text-white text-[#1B133C] font-medium transition-colors cursor-pointer"
+                  >
+                    <ThumbsUp className="w-3 h-3" /> {r.upvotes}
+                  </button>
+                </div>
+
+                {mode === "command" ? (
+                  <select
+                    value={r.status}
+                    onChange={(e) =>
+                      onUpdateReport(r.id, {
+                        status: e.target.value as CitizenReport["status"],
+                      })
+                    }
+                    className="text-xs font-semibold rounded-xl border border-[#1B133C]/15 px-3 py-1.5 bg-white text-[#1B133C] cursor-pointer"
+                  >
+                    <option value="Reported">Reported</option>
+                    <option value="Verified">Verified</option>
+                    <option value="Action Assigned">Action Assigned</option>
+                    <option value="Resolved">Resolved</option>
+                  </select>
+                ) : (
+                  <span
+                    className={`text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 ${
+                      r.status === "Resolved"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : r.status === "Action Assigned"
+                          ? "bg-sky-100 text-sky-800"
+                          : r.status === "Verified"
+                            ? "bg-violet-100 text-violet-800"
+                            : "bg-orange-100 text-orange-800"
+                    }`}
+                  >
+                    {r.status === "Resolved" ? (
+                      <CheckCircle className="w-3.5 h-3.5" />
+                    ) : r.status === "Reported" ? (
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                    ) : (
+                      <Clock className="w-3.5 h-3.5" />
+                    )}
+                    {r.status}
+                  </span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
