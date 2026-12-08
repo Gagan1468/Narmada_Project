@@ -11,24 +11,29 @@ import {
   CheckCircle,
   Clock,
   AlertTriangle,
+  Trash2,
+  Download,
+  ShieldCheck,
 } from "lucide-react";
 
 interface CitizenReporterProps {
   reports: CitizenReport[];
-  mode: "citizen" | "command";
+  isAdmin: boolean;
   lang: Lang;
   pickedCoords: { lat: number; lng: number } | null;
   onReportCreated: (reports: CitizenReport[]) => void;
   onUpdateReport: (id: string, patch: { status?: CitizenReport["status"]; upvote?: boolean }) => void;
+  onDeleteReport: (id: string) => void;
 }
 
 export default function CitizenReporter({
   reports,
-  mode,
+  isAdmin,
   lang,
   pickedCoords,
   onReportCreated,
   onUpdateReport,
+  onDeleteReport,
 }: CitizenReporterProps) {
   const [title, setTitle] = useState("");
   const [category, setCategory] =
@@ -40,6 +45,9 @@ export default function CitizenReporter({
   const [imageDataUrl, setImageDataUrl] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [submittedMsg, setSubmittedMsg] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<
+    "All" | CitizenReport["status"]
+  >("All");
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -90,12 +98,41 @@ export default function CitizenReporter({
     }
   };
 
+  const exportCsv = () => {
+    const header = "ID,Title,Category,Ghat,Severity,Status,Reporter,Upvotes,Lat,Lng\n";
+    const rows = reports
+      .map(
+        (r) =>
+          `"${r.id}","${r.title.replace(/"/g, '""')}","${r.category}","${r.ghatName}","${r.severity}","${r.status}","${r.reporterName}",${r.upvotes},${r.lat},${r.lng}`
+      )
+      .join("\n");
+    const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "narmada-reports-jabalpur.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const filteredReports =
+    statusFilter === "All"
+      ? reports
+      : reports.filter((r) => r.status === statusFilter);
+
+  const counts = {
+    All: reports.length,
+    Unresolved: reports.filter((r) => r.status === "Unresolved").length,
+    "To Be Resolved": reports.filter((r) => r.status === "To Be Resolved").length,
+    Resolved: reports.filter((r) => r.status === "Resolved").length,
+  };
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       {/* Left: Submission Form */}
       <form
         onSubmit={handleSubmit}
-        className="lg:col-span-5 bg-white/85 backdrop-blur-md rounded-2xl border border-[#1B133C]/10 p-6 shadow-[0_4px_20px_rgba(27,19,60,0.06)] space-y-4"
+        className="lg:col-span-5 bg-white/70 backdrop-blur-xl rounded-3xl border border-white/80 p-6 shadow-[0_8px_32px_rgba(27,19,60,0.08)] space-y-4"
       >
         <div>
           <h3 className="font-['Instrument_Serif'] text-2xl text-[#1B133C]">
@@ -122,7 +159,7 @@ export default function CitizenReporter({
                 ? "उदा. ग्वारीघाट के पास गंदा नाला गिर रहा है"
                 : "e.g., Untreated drain flowing near Gwarighat steps"
             }
-            className="w-full rounded-xl border border-[#1B133C]/15 bg-[#F7F6FB] px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
+            className="w-full rounded-xl border border-[#1B133C]/15 bg-white/80 px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
           />
         </div>
 
@@ -134,7 +171,7 @@ export default function CitizenReporter({
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as CitizenReport["category"])}
-              className="w-full rounded-xl border border-[#1B133C]/15 bg-[#F7F6FB] px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
+              className="w-full rounded-xl border border-[#1B133C]/15 bg-white/80 px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
             >
               <option value="Untreated Drain">Untreated Drain</option>
               <option value="Solid Waste / Plastic">Solid Waste / Plastic</option>
@@ -149,7 +186,7 @@ export default function CitizenReporter({
             <select
               value={severity}
               onChange={(e) => setSeverity(e.target.value as CitizenReport["severity"])}
-              className="w-full rounded-xl border border-[#1B133C]/15 bg-[#F7F6FB] px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
+              className="w-full rounded-xl border border-[#1B133C]/15 bg-white/80 px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
             >
               <option value="High">High (Urgent)</option>
               <option value="Medium">Medium</option>
@@ -166,7 +203,7 @@ export default function CitizenReporter({
             <select
               value={ghatId}
               onChange={(e) => setGhatId(e.target.value)}
-              className="w-full rounded-xl border border-[#1B133C]/15 bg-[#F7F6FB] px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
+              className="w-full rounded-xl border border-[#1B133C]/15 bg-white/80 px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
             >
               {GHAT_STATIONS.map((g) => (
                 <option key={g.id} value={g.id}>
@@ -184,7 +221,7 @@ export default function CitizenReporter({
               value={reporterName}
               onChange={(e) => setReporterName(e.target.value)}
               placeholder="e.g., Ananya Sharma"
-              className="w-full rounded-xl border border-[#1B133C]/15 bg-[#F7F6FB] px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
+              className="w-full rounded-xl border border-[#1B133C]/15 bg-white/80 px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
             />
           </div>
         </div>
@@ -209,12 +246,12 @@ export default function CitizenReporter({
                 ? "नाले के रंग, गंध या स्थान का संक्षिप्त विवरण लिखें..."
                 : "Describe water color, odor, or exact landmark..."
             }
-            className="w-full rounded-xl border border-[#1B133C]/15 bg-[#F7F6FB] px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
+            className="w-full rounded-xl border border-[#1B133C]/15 bg-white/80 px-3 py-2 text-sm text-[#1B133C] focus:outline-none focus:ring-2 focus:ring-[#1B133C]/30"
           />
         </div>
 
         <div className="flex items-center justify-between gap-3 pt-1">
-          <label className="flex items-center gap-2 text-xs font-semibold text-[#1B133C] px-3 py-2.5 rounded-xl border border-dashed border-[#1B133C]/25 hover:bg-[#F7F6FB] cursor-pointer">
+          <label className="flex items-center gap-2 text-xs font-semibold text-[#1B133C] px-3 py-2.5 rounded-xl border border-dashed border-[#1B133C]/25 hover:bg-white cursor-pointer">
             <Camera className="w-4 h-4 text-orange-500" />
             {imageDataUrl
               ? lang === "hi"
@@ -252,30 +289,66 @@ export default function CitizenReporter({
         )}
       </form>
 
-      {/* Right: Live Citizen & Command Triage Feed */}
-      <div className="lg:col-span-7 bg-white/85 backdrop-blur-md rounded-2xl border border-[#1B133C]/10 p-6 shadow-[0_4px_20px_rgba(27,19,60,0.06)]">
-        <div className="flex items-center justify-between mb-4">
+      {/* Right: Live Citizen & Admin Triage Feed */}
+      <div className="lg:col-span-7 bg-white/70 backdrop-blur-xl rounded-3xl border border-white/80 p-6 shadow-[0_8px_32px_rgba(27,19,60,0.08)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <h3 className="font-['Instrument_Serif'] text-2xl text-[#1B133C]">
-              {mode === "command"
+            <h3 className="font-['Instrument_Serif'] text-2xl text-[#1B133C] flex items-center gap-2">
+              {isAdmin
                 ? lang === "hi"
-                  ? "नगर निगम / एनजीटी शिकायत ट्रायज"
-                  : "Municipal & NGT Action Triage Feed"
+                  ? "एडमिन रिपोर्ट प्रबंधन"
+                  : "Admin Report Control Center"
                 : lang === "hi"
                   ? "सक्रिय नागरिक रिपोर्ट्स"
                   : "Live Citizen Reports"}
+              {isAdmin && (
+                <span className="text-[11px] font-sans font-semibold px-2.5 py-0.5 rounded-full bg-[#1B133C] text-white inline-flex items-center gap-1">
+                  <ShieldCheck className="w-3 h-3 text-orange-400" /> Admin
+                </span>
+              )}
             </h3>
             <p className="text-xs text-[#1B133C]/60">
-              {reports.length} {lang === "hi" ? "रिपोर्ट दर्ज" : "reports tracked across Jabalpur"}
+              {filteredReports.length} {lang === "hi" ? "रिपोर्ट दिख रही हैं" : "reports shown"}
             </p>
           </div>
+
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="px-3 py-1.5 rounded-xl bg-white border border-[#1B133C]/15 hover:bg-[#1B133C] hover:text-white text-xs font-semibold text-[#1B133C] flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export CSV
+            </button>
+          )}
+        </div>
+
+        {/* Status Filter Pills */}
+        <div className="flex flex-wrap gap-1.5 mb-4">
+          {(["All", "Unresolved", "To Be Resolved", "Resolved"] as const).map(
+            (st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                  statusFilter === st
+                    ? "bg-[#1B133C] text-white"
+                    : "bg-white/80 text-[#1B133C]/75 border border-[#1B133C]/10 hover:bg-white"
+                }`}
+              >
+                {st} ({counts[st]})
+              </button>
+            )
+          )}
         </div>
 
         <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
-          {reports.map((r) => (
+          {filteredReports.map((r) => (
             <div
               key={r.id}
-              className="rounded-xl bg-[#F7F6FB]/70 border border-[#1B133C]/10 p-4 hover:bg-white transition-colors"
+              className="rounded-2xl bg-white/85 border border-[#1B133C]/10 p-4 hover:shadow-sm transition-all"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
@@ -291,7 +364,7 @@ export default function CitizenReporter({
                     >
                       {r.severity}
                     </span>
-                    <span className="text-xs font-medium text-[#1B133C] bg-white px-2.5 py-0.5 rounded-full border border-[#1B133C]/10">
+                    <span className="text-xs font-medium text-[#1B133C] bg-[#F7F6FB] px-2.5 py-0.5 rounded-full border border-[#1B133C]/10">
                       {r.category}
                     </span>
                     <span className="text-xs text-[#1B133C]/60">{r.ghatName}</span>
@@ -317,42 +390,58 @@ export default function CitizenReporter({
                   <button
                     type="button"
                     onClick={() => onUpdateReport(r.id, { upvote: true })}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#1B133C]/10 hover:bg-[#1B133C] hover:text-white text-[#1B133C] font-medium transition-colors cursor-pointer"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F7F6FB] border border-[#1B133C]/10 hover:bg-[#1B133C] hover:text-white text-[#1B133C] font-medium transition-colors cursor-pointer"
                   >
                     <ThumbsUp className="w-3 h-3" /> {r.upvotes}
                   </button>
                 </div>
 
-                {mode === "command" ? (
-                  <select
-                    value={r.status}
-                    onChange={(e) =>
-                      onUpdateReport(r.id, {
-                        status: e.target.value as CitizenReport["status"],
-                      })
-                    }
-                    className="text-xs font-semibold rounded-xl border border-[#1B133C]/15 px-3 py-1.5 bg-white text-[#1B133C] cursor-pointer"
-                  >
-                    <option value="Reported">Reported</option>
-                    <option value="Verified">Verified</option>
-                    <option value="Action Assigned">Action Assigned</option>
-                    <option value="Resolved">Resolved</option>
-                  </select>
+                {isAdmin ? (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {(["Unresolved", "To Be Resolved", "Resolved"] as const).map(
+                      (statusOption) => (
+                        <button
+                          key={statusOption}
+                          type="button"
+                          onClick={() =>
+                            onUpdateReport(r.id, { status: statusOption })
+                          }
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
+                            r.status === statusOption
+                              ? statusOption === "Resolved"
+                                ? "bg-emerald-600 text-white"
+                                : statusOption === "To Be Resolved"
+                                  ? "bg-orange-500 text-white"
+                                  : "bg-red-600 text-white"
+                              : "bg-[#F7F6FB] text-[#1B133C]/75 hover:bg-slate-200"
+                          }`}
+                        >
+                          {statusOption}
+                        </button>
+                      )
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onDeleteReport(r.id)}
+                      title="Delete report"
+                      className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 ) : (
                   <span
                     className={`text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 ${
                       r.status === "Resolved"
                         ? "bg-emerald-100 text-emerald-800"
-                        : r.status === "Action Assigned"
-                          ? "bg-sky-100 text-sky-800"
-                          : r.status === "Verified"
-                            ? "bg-violet-100 text-violet-800"
-                            : "bg-orange-100 text-orange-800"
+                        : r.status === "To Be Resolved"
+                          ? "bg-orange-100 text-orange-800"
+                          : "bg-red-100 text-red-700"
                     }`}
                   >
                     {r.status === "Resolved" ? (
                       <CheckCircle className="w-3.5 h-3.5" />
-                    ) : r.status === "Reported" ? (
+                    ) : r.status === "Unresolved" ? (
                       <AlertTriangle className="w-3.5 h-3.5" />
                     ) : (
                       <Clock className="w-3.5 h-3.5" />

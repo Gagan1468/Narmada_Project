@@ -52,7 +52,7 @@ export interface CitizenReport {
   description: string;
   reporterName: string;
   severity: "High" | "Medium" | "Low";
-  status: "Reported" | "Verified" | "Action Assigned" | "Resolved";
+  status: "Unresolved" | "To Be Resolved" | "Resolved";
   createdAt: string;
   upvotes: number;
   imageDataUrl?: string;

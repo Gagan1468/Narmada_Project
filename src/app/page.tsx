@@ -64,7 +64,7 @@ export default function HomePage() {
 
   const handleSignedIn = (u: SignedInUser) => {
     setUser(u);
-    setMode(u.role === "authority" ? "command" : "citizen");
+    setMode(u.role === "admin" ? "command" : "citizen");
     try {
       localStorage.setItem("narmada_user", JSON.stringify(u));
     } catch {
@@ -126,6 +126,16 @@ export default function HomePage() {
     }
   };
 
+  const handleDeleteReport = async (id: string) => {
+    const res = await fetch(`/api/reports?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setReports(data.reports);
+    }
+  };
+
   const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: "map", label: t.tabMap, icon: <MapPin className="w-4 h-4" /> },
     { id: "quality", label: t.tabQuality, icon: <BarChart3 className="w-4 h-4" /> },
@@ -139,9 +149,10 @@ export default function HomePage() {
   ];
 
   const openReportsCount = reports.filter((r) => r.status !== "Resolved").length;
+  const isAdmin = user?.role === "admin";
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F6FB] text-[#1B133C]">
+    <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#DFE4F5] via-[#F2F1FA] to-[#E8EAF6] text-[#1B133C] relative">
       <NarmadaHero
         activeTab={activeTab}
         lang={lang}
@@ -154,10 +165,14 @@ export default function HomePage() {
         onSignOut={handleSignOut}
       />
 
-      {/* Unified Command & Citizen Workspace (No Duplicate Navbar) */}
+      {/* Unified Command & Citizen Workspace (Hero-matched Glassmorphic Canvas) */}
+      <div className="relative overflow-hidden flex-1">
+        <div className="pointer-events-none absolute -top-24 left-1/4 w-96 h-96 rounded-full bg-orange-200/35 blur-3xl" />
+        <div className="pointer-events-none absolute top-40 right-1/6 w-[28rem] h-[28rem] rounded-full bg-sky-200/40 blur-3xl" />
+
       <main
         id="dashboard"
-        className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-6"
+        className="relative z-10 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-24 pb-16 space-y-6"
       >
         {/* Workspace Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -455,11 +470,12 @@ export default function HomePage() {
             />
             <CitizenReporter
               reports={reports}
-              mode={mode}
+              isAdmin={isAdmin}
               lang={lang}
               pickedCoords={pickedCoords}
               onReportCreated={setReports}
               onUpdateReport={handleUpdateReport}
+              onDeleteReport={handleDeleteReport}
             />
           </div>
         )}
@@ -473,6 +489,7 @@ export default function HomePage() {
           />
         )}
       </main>
+      </div>
 
       <SignInModal
         open={signInOpen}

@@ -7,9 +7,12 @@ export interface NarmadaUser {
   id: string;
   email: string;
   fullName: string;
-  role: "citizen" | "authority";
+  role: "citizen" | "admin";
   ward: string;
 }
+
+const ADMIN_USERNAME = (process.env.ADMIN_USERNAME || "admin@narmadawatch.in").toLowerCase();
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "narmada2026";
 
 const USERS_FILE = path.join(process.cwd(), "data", "users.json");
 
@@ -39,9 +42,31 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const email = String(body.email || "").trim().toLowerCase();
+    const password = String(body.password || "");
+    const isAdminAttempt = Boolean(body.isAdmin);
+
+    // Predefined Admin Login check (same login endpoint, no separate page)
+    if (isAdminAttempt || email === "admin" || email === ADMIN_USERNAME) {
+      const validUser = email === "admin" || email === ADMIN_USERNAME;
+      if (!validUser || password !== ADMIN_PASSWORD) {
+        return NextResponse.json(
+          { error: "Invalid admin username or password" },
+          { status: 401 }
+        );
+      }
+      return NextResponse.json({
+        user: {
+          id: "admin-narmada-1",
+          email: ADMIN_USERNAME,
+          fullName: "NGT Admin",
+          role: "admin" as const,
+          ward: "Jabalpur HQ",
+        },
+        backend: "admin",
+      });
+    }
+
     const fullName = String(body.fullName || "").trim();
-    const role: "citizen" | "authority" =
-      body.role === "authority" ? "authority" : "citizen";
     const ward = String(body.ward || "Jabalpur").trim();
 
     if (!email || !fullName) {
@@ -56,7 +81,7 @@ export async function POST(req: Request) {
       const { data, error } = await supabase
         .from("narmada_users")
         .upsert(
-          { email, full_name: fullName, role, ward },
+          { email, full_name: fullName, role: "citizen", ward },
           { onConflict: "email" }
         )
         .select()
@@ -68,7 +93,7 @@ export async function POST(req: Request) {
             id: data.id,
             email: data.email,
             fullName: data.full_name,
-            role: data.role,
+            role: "citizen" as const,
             ward: data.ward,
           },
           backend: "supabase",
@@ -76,7 +101,12 @@ export async function POST(req: Request) {
       }
     }
 
-    const localUser = await upsertLocalUser({ email, fullName, role, ward });
+    const localUser = await upsertLocalUser({
+      email,
+      fullName,
+      role: "citizen",
+      ward,
+    });
     return NextResponse.json({ user: localUser, backend: "local" });
   } catch {
     return NextResponse.json({ error: "Sign in failed" }, { status: 400 });

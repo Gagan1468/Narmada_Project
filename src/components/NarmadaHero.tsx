@@ -57,23 +57,17 @@ export default function NarmadaHero({
       {/* Single Top Fixed Navigation Bar */}
       <header className="fixed top-0 left-0 right-0 z-50 pt-4 md:pt-5 px-4 flex justify-center">
         <nav className="bg-white/75 backdrop-blur-md border border-[#1B133C]/10 rounded-2xl px-4 md:px-5 py-2.5 shadow-[0_4px_20px_rgba(27,19,60,0.08)] flex items-center gap-3 md:gap-5 max-w-full">
-          {/* Custom SVG Logo */}
+          {/* Uploaded NarmadaWatch Logo */}
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="flex items-center gap-2 cursor-pointer shrink-0"
+            className="flex items-center gap-2.5 cursor-pointer shrink-0"
           >
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 256 256"
-              fill="#1B133C"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-            >
-              <path d="M 256 256 L 128 256 L 0 128 L 128 128 Z" />
-              <path d="M 256 128 L 128 128 L 0 0 L 128 0 Z" />
-            </svg>
+            <img
+              src="/logo.png"
+              alt="NarmadaWatch"
+              className="w-8 h-8 rounded-lg object-cover border border-[#1B133C]/10"
+            />
             <span className="text-sm font-semibold text-[#1B133C] tracking-tight">
               {lang === "hi" ? "नर्मदा वॉच" : "NarmadaWatch"}
             </span>
@@ -162,7 +156,7 @@ export default function NarmadaHero({
                       </div>
                       <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F7F6FB] text-[#1B133C]">
                         <ShieldCheck className="w-3 h-3 text-orange-500" />
-                        {user.role === "authority" ? "NGT Officer" : "Citizen"} · {user.ward}
+                        {user.role === "admin" ? "NGT Admin" : "Citizen"} · {user.ward}
                       </div>
                     </div>
 
@@ -182,7 +176,7 @@ export default function NarmadaHero({
                         setProfileOpen(false);
                         onNavigate(
                           "simulator",
-                          user.role === "authority" ? "command" : "citizen"
+                          user.role === "admin" ? "command" : "citizen"
                         );
                       }}
                       className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#1B133C] hover:bg-[#F7F6FB] cursor-pointer"

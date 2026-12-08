@@ -21,7 +21,7 @@ const SEED_REPORTS: CitizenReport[] = [
       "Observed foul-smelling drain water bypassing the side channel into the main bathing area around 7:30 AM.",
     reporterName: "Aarav Tiwari",
     severity: "High",
-    status: "Action Assigned",
+    status: "To Be Resolved",
     createdAt: new Date(Date.now() - 1000 * 60 * 95).toISOString(),
     upvotes: 19,
   },
@@ -37,7 +37,7 @@ const SEED_REPORTS: CitizenReport[] = [
       "Polythene bags and leftover puja material accumulating along the shallow bank near the boat jetty.",
     reporterName: "Priya Patel",
     severity: "Medium",
-    status: "Verified",
+    status: "To Be Resolved",
     createdAt: new Date(Date.now() - 1000 * 60 * 240).toISOString(),
     upvotes: 12,
   },
@@ -53,7 +53,7 @@ const SEED_REPORTS: CitizenReport[] = [
       "Silted weir causing untreated flow to spill over toward Jilahari downstream stretch.",
     reporterName: "Rohan Dubey",
     severity: "High",
-    status: "Reported",
+    status: "Unresolved",
     createdAt: new Date(Date.now() - 1000 * 60 * 42).toISOString(),
     upvotes: 27,
   },
@@ -75,10 +75,19 @@ const SEED_REPORTS: CitizenReport[] = [
   },
 ];
 
+function normalizeStatus(raw: unknown): CitizenReport["status"] {
+  if (raw === "Resolved") return "Resolved";
+  if (raw === "To Be Resolved" || raw === "Verified" || raw === "Action Assigned") {
+    return "To Be Resolved";
+  }
+  return "Unresolved";
+}
+
 async function readLocalReports(): Promise<CitizenReport[]> {
   try {
     const raw = await fs.readFile(REPORTS_FILE, "utf-8");
-    return JSON.parse(raw) as CitizenReport[];
+    const parsed = JSON.parse(raw) as CitizenReport[];
+    return parsed.map((r) => ({ ...r, status: normalizeStatus(r.status) }));
   } catch {
     await fs.mkdir(DATA_DIR, { recursive: true });
     await fs.writeFile(REPORTS_FILE, JSON.stringify(SEED_REPORTS, null, 2), "utf-8");
@@ -103,7 +112,7 @@ function mapRowToReport(row: Record<string, unknown>): CitizenReport {
     description: String(row.description || ""),
     reporterName: String(row.reporter_name || "Jabalpur Citizen"),
     severity: row.severity as CitizenReport["severity"],
-    status: row.status as CitizenReport["status"],
+    status: normalizeStatus(row.status),
     createdAt: String(row.created_at),
     upvotes: Number(row.upvotes || 1),
     imageDataUrl: typeof row.image_data_url === "string" ? row.image_data_url : undefined,
@@ -120,7 +129,6 @@ export async function GET() {
 
     if (!error && data) {
       if (data.length === 0) {
-        // Seed initial Jabalpur reports into Supabase on first run
         const seedRows = SEED_REPORTS.map((r) => ({
           id: r.id,
           title: r.title,
@@ -165,7 +173,7 @@ export async function POST(req: Request) {
       description: String(body.description || "").slice(0, 500),
       reporterName: String(body.reporterName || "Jabalpur Citizen").slice(0, 60),
       severity: body.severity || "High",
-      status: "Reported",
+      status: "Unresolved",
       createdAt: new Date().toISOString(),
       upvotes: 1,
       imageDataUrl:
@@ -174,7 +182,6 @@ export async function POST(req: Request) {
           : undefined,
     };
 
-    // Teach Mem0 about every new citizen report
     const memoryFact = `Citizen Report at ${newReport.ghatName} (${newReport.lat}, ${newReport.lng}): [${newReport.severity} ${newReport.category}] "${newReport.title}". ${newReport.description} Reported by ${newReport.reporterName}.`;
     const mem0Synced = await addReportMemory(memoryFact);
 
@@ -257,7 +264,7 @@ export async function PATCH(req: Request) {
 
         if (status) {
           await addReportMemory(
-            `Authority update for ${existing.ghat_name} report "${existing.title}": status changed to ${status}.`
+            `Admin update for ${existing.ghat_name} report "${existing.title}": status changed to ${status}.`
           );
         }
 
@@ -287,5 +294,35 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ reports: updated, backend: "local" });
   } catch {
     return NextResponse.json({ error: "Failed to update report" }, { status: 400 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    if (!id) {
+      return NextResponse.json({ error: "Missing report id" }, { status: 400 });
+    }
+
+    const supabase = getSupabaseServer();
+    if (supabase) {
+      await supabase.from("pollution_reports").delete().eq("id", id);
+      const { data } = await supabase
+        .from("pollution_reports")
+        .select("*")
+        .order("created_at", { ascending: false });
+      return NextResponse.json({
+        reports: data ? data.map(mapRowToReport) : [],
+        backend: "supabase",
+      });
+    }
+
+    const reports = await readLocalReports();
+    const updated = reports.filter((r) => r.id !== id);
+    await writeLocalReports(updated);
+    return NextResponse.json({ reports: updated, backend: "local" });
+  } catch {
+    return NextResponse.json({ error: "Failed to delete report" }, { status: 400 });
   }
 }
