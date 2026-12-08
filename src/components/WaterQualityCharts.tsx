@@ -36,7 +36,7 @@ export default function WaterQualityCharts({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      <div className="bg-white/85 backdrop-blur-md rounded-2xl border border-[#1B133C]/10 p-6 shadow-[0_4px_20px_rgba(27,19,60,0.06)]">
+      <div className="glass-panel rounded-3xl p-6">
         <div className="flex items-center justify-between mb-3">
           <div>
             <h3 className="font-['Instrument_Serif'] text-2xl text-[#1B133C]">
@@ -82,7 +82,7 @@ export default function WaterQualityCharts({
         </div>
       </div>
 
-      <div className="bg-white/85 backdrop-blur-md rounded-2xl border border-[#1B133C]/10 p-6 shadow-[0_4px_20px_rgba(27,19,60,0.06)]">
+      <div className="glass-panel rounded-3xl p-6">
         <div className="flex items-center justify-between mb-3">
           <div>
             <h3 className="font-['Instrument_Serif'] text-2xl text-[#1B133C]">

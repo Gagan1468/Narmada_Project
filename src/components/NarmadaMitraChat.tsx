@@ -88,7 +88,7 @@ export default function NarmadaMitraChat({
   };
 
   return (
-    <div className="bg-white/85 backdrop-blur-md rounded-2xl border border-[#1B133C]/10 shadow-[0_4px_20px_rgba(27,19,60,0.06)] overflow-hidden flex flex-col h-[540px]">
+    <div className="glass-panel rounded-3xl overflow-hidden flex flex-col h-[540px]">
       {/* Header */}
       <div className="px-5 py-4 bg-[#1B133C] text-white flex items-center justify-between">
         <div className="flex items-center gap-3">

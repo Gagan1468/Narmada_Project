@@ -132,7 +132,7 @@ export default function CitizenReporter({
       {/* Left: Submission Form */}
       <form
         onSubmit={handleSubmit}
-        className="lg:col-span-5 bg-white/70 backdrop-blur-xl rounded-3xl border border-white/80 p-6 shadow-[0_8px_32px_rgba(27,19,60,0.08)] space-y-4"
+        className="lg:col-span-5 glass-panel rounded-3xl p-6 space-y-4"
       >
         <div>
           <h3 className="font-['Instrument_Serif'] text-2xl text-[#1B133C]">
@@ -290,7 +290,7 @@ export default function CitizenReporter({
       </form>
 
       {/* Right: Live Citizen & Admin Triage Feed */}
-      <div className="lg:col-span-7 bg-white/70 backdrop-blur-xl rounded-3xl border border-white/80 p-6 shadow-[0_8px_32px_rgba(27,19,60,0.08)]">
+      <div className="lg:col-span-7 glass-panel rounded-3xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <h3 className="font-['Instrument_Serif'] text-2xl text-[#1B133C] flex items-center gap-2">
@@ -348,7 +348,7 @@ export default function CitizenReporter({
           {filteredReports.map((r) => (
             <div
               key={r.id}
-              className="rounded-2xl bg-white/85 border border-[#1B133C]/10 p-4 hover:shadow-sm transition-all"
+              className="glass-card rounded-2xl p-4 transition-all"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">

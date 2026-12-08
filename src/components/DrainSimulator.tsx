@@ -38,7 +38,7 @@ export default function DrainSimulator({
   return (
     <div className="space-y-5">
       {/* Top Control & Impact Bar */}
-      <div className="bg-white/85 backdrop-blur-md rounded-2xl border border-[#1B133C]/10 p-6 shadow-[0_4px_20px_rgba(27,19,60,0.06)]">
+      <div className="glass-panel rounded-3xl p-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h2 className="font-['Instrument_Serif'] text-2xl sm:text-3xl text-[#1B133C] flex items-center gap-2.5">
@@ -83,7 +83,7 @@ export default function DrainSimulator({
 
         {/* Metrics + STP Efficiency Slider */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mt-5 pt-5 border-t border-[#1B133C]/10">
-          <div className="bg-[#F7F6FB] rounded-xl p-3.5 border border-[#1B133C]/10">
+          <div className="neu-inset rounded-2xl p-3.5">
             <div className="text-xs text-[#1B133C]/60">
               {lang === "hi" ? "सिम्युलेटेड नदी स्कोर" : "Simulated River Index"}
             </div>
@@ -92,7 +92,7 @@ export default function DrainSimulator({
               <span className="text-sm font-normal text-[#1B133C]/45">/100</span>
             </div>
           </div>
-          <div className="bg-[#F7F6FB] rounded-xl p-3.5 border border-[#1B133C]/10">
+          <div className="neu-inset rounded-2xl p-3.5">
             <div className="text-xs text-[#1B133C]/60">
               {lang === "hi" ? "रोका गया अनुपचारित सीवेज" : "Untreated Flow Diverted"}
             </div>
@@ -101,7 +101,7 @@ export default function DrainSimulator({
               <span className="text-xs font-medium text-[#1B133C]/55">/ {totalMld} MLD</span>
             </div>
           </div>
-          <div className="bg-emerald-50/80 rounded-xl p-3.5 border border-emerald-200/70">
+          <div className="bg-emerald-50/75 backdrop-blur-md rounded-2xl p-3.5 border border-emerald-200/80">
             <div className="text-xs text-emerald-800">
               {lang === "hi" ? "CPCB सुरक्षित स्नान घाट" : "CPCB Bathing Compliant"}
             </div>
@@ -109,7 +109,7 @@ export default function DrainSimulator({
               {compliantGhats} <span className="text-sm font-normal text-emerald-700">/ 6</span>
             </div>
           </div>
-          <div className="bg-[#F7F6FB] rounded-xl p-3.5 border border-[#1B133C]/10">
+          <div className="neu-inset rounded-2xl p-3.5">
             <div className="text-xs text-[#1B133C]/70 flex justify-between">
               <span>{lang === "hi" ? "STP क्षमता" : "STP Efficiency"}</span>
               <span className="font-bold text-[#1B133C]">{stpEfficiency}%</span>
@@ -137,10 +137,10 @@ export default function DrainSimulator({
             <div
               key={drain.id}
               onClick={() => onToggleDrain(drain.id)}
-              className={`rounded-2xl border p-5 transition-all cursor-pointer select-none shadow-[0_4px_20px_rgba(27,19,60,0.05)] ${
+              className={`rounded-3xl p-5 transition-all cursor-pointer select-none ${
                 isIntercepted
-                  ? "bg-emerald-50/80 border-emerald-300"
-                  : "bg-white/85 backdrop-blur-md border-[#1B133C]/10 hover:border-[#1B133C]/25"
+                  ? "bg-emerald-50/75 backdrop-blur-xl border border-emerald-300/90 shadow-[0_10px_30px_rgba(16,185,129,0.12)]"
+                  : "glass-card hover:scale-[1.01]"
               }`}
             >
               <div className="flex items-start justify-between gap-2">
